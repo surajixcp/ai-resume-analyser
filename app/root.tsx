@@ -42,6 +42,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: "window.PUTER_QUIET = true;" }} />
         <script src="https://js.puter.com/v2/"></script>
         {children}
         <ScrollRestoration />

@@ -253,6 +253,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
 
         const puter = getPuter();
         if (puter) {
+            (puter as any).quiet = true;
             set({ puterReady: true });
             checkAuthStatus();
             return;
@@ -261,7 +262,9 @@ export const usePuterStore = create<PuterStore>((set, get) => {
         if (initInterval || initTimeout) return;
 
         initInterval = setInterval(() => {
-            if (getPuter()) {
+            const detected = getPuter();
+            if (detected) {
+                (detected as any).quiet = true;
                 if (initInterval) clearInterval(initInterval);
                 if (initTimeout) clearTimeout(initTimeout);
                 initInterval = null;
