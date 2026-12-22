@@ -34,8 +34,12 @@ declare global {
             kv: {
                 get: (key: string) => Promise<string | null>;
                 set: (key: string, value: string) => Promise<boolean>;
-                delete: (key: string) => Promise<boolean>;
-                list: (pattern: string, returnValues?: boolean) => Promise<string[]>;
+                del: (key: string) => Promise<boolean>;
+                delete?: (key: string) => Promise<boolean>;
+                list: (
+                    pattern: string,
+                    returnValues?: boolean
+                ) => Promise<string[] | KVItem[]>;
                 flush: () => Promise<boolean>;
             };
         };
@@ -98,6 +102,9 @@ interface PuterStore {
 
 const getPuter = (): typeof window.puter | null =>
     typeof window !== "undefined" && window.puter ? window.puter : null;
+
+let initInterval: ReturnType<typeof setInterval> | null = null;
+let initTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export const usePuterStore = create<PuterStore>((set, get) => {
     const setError = (msg: string) => {
@@ -242,6 +249,8 @@ export const usePuterStore = create<PuterStore>((set, get) => {
     };
 
     const init = (): void => {
+        if (get().puterReady) return;
+
         const puter = getPuter();
         if (puter) {
             set({ puterReady: true });
@@ -249,16 +258,23 @@ export const usePuterStore = create<PuterStore>((set, get) => {
             return;
         }
 
-        const interval = setInterval(() => {
+        if (initInterval || initTimeout) return;
+
+        initInterval = setInterval(() => {
             if (getPuter()) {
-                clearInterval(interval);
+                if (initInterval) clearInterval(initInterval);
+                if (initTimeout) clearTimeout(initTimeout);
+                initInterval = null;
+                initTimeout = null;
                 set({ puterReady: true });
                 checkAuthStatus();
             }
         }, 100);
 
-        setTimeout(() => {
-            clearInterval(interval);
+        initTimeout = setTimeout(() => {
+            if (initInterval) clearInterval(initInterval);
+            initInterval = null;
+            initTimeout = null;
             if (!getPuter()) {
                 setError("Puter.js failed to load within 10 seconds");
             }
@@ -350,7 +366,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                     ],
                 },
             ],
-            { model: "claude-3-7-sonnet" }
+            { model: "claude-sonnet-5-6", normalize: true }
         ) as Promise<AIResponse | undefined>;
     };
 
@@ -387,7 +403,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
             setError("Puter.js not available");
             return;
         }
-        return puter.kv.delete(key);
+        return puter.kv.del ? puter.kv.del(key) : puter.kv.delete?.(key);
     };
 
     const listKV = async (pattern: string, returnValues?: boolean) => {
